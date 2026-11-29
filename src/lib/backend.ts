@@ -132,6 +132,37 @@ export async function setOrderStatus(id: number, status: OrderStatus): Promise<v
   if (error) console.error('[puffies] setOrderStatus failed:', error.message)
 }
 
+/**
+ * Staff edits from the till queue. Box/line details are rebuilt locally; the
+ * order header (name, email, note, total) is persisted so other screens stay in sync.
+ */
+export async function updateOrderMeta(
+  id: number,
+  patch: { name: string; email?: string; note?: string; total: number },
+): Promise<void> {
+  if (!supabase) return
+  const { error } = await supabase
+    .from('orders')
+    .update({
+      customer_name: patch.name,
+      customer_email: patch.email ?? null,
+      note: patch.note ?? null,
+      total_gbp: patch.total,
+    })
+    .eq('id', id)
+  if (error) console.error('[puffies] updateOrderMeta failed:', error.message)
+}
+
+/** Till "+10m": push a pending order's expiry out by another 10 minutes. */
+export async function extendOrderExpiry(id: number, secondsLeft: number): Promise<void> {
+  if (!supabase) return
+  const { error } = await supabase
+    .from('orders')
+    .update({ expires_at: new Date(Date.now() + secondsLeft * 1000).toISOString() })
+    .eq('id', id)
+  if (error) console.error('[puffies] extendOrderExpiry failed:', error.message)
+}
+
 /** Subscribe to inserts and status changes. Returns an unsubscribe function. */
 export function subscribeOrders(onChange: () => void): () => void {
   const client = supabase

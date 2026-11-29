@@ -9,12 +9,14 @@ import type { Session } from '@supabase/supabase-js'
 import { INITIAL_ORDERS, INITIAL_STOCK } from './data/mock'
 import { isBackendEnabled, supabase } from './lib/supabase'
 import {
+  extendOrderExpiry,
   fetchOrders,
   fetchStock,
   insertOrder,
   saveStock,
   setOrderStatus,
   subscribeOrders,
+  updateOrderMeta,
 } from './lib/backend'
 import type { Box, Order, OrderStatus, StockMap } from './types'
 
@@ -77,7 +79,7 @@ export default function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
     return () => subscription.unsubscribe()
-  }, [])
+  }, [backendEnabled])
 
   // Replace mock state with Supabase data, kept live by Realtime.
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function App() {
     return subscribeOrders(() => {
       void fetchOrders().then(setOrders)
     })
-  }, [session])
+  }, [backendEnabled, session])
 
   const nextOrderId = useMemo(() => Math.max(...orders.map(o => o.id)) + 1, [orders])
 
@@ -128,6 +130,18 @@ export default function App() {
     [addOrder],
   )
 
+  // Till "+10m": push a pending kiosk order's expiry out by ten minutes.
+  const extendOrder = useCallback(
+    (id: number) => {
+      const order = orders.find(o => o.id === id)
+      if (!order) return
+      const next = (order.secondsLeft ?? 0) + 600
+      setOrders(prev => prev.map(o => (o.id === id ? { ...o, secondsLeft: next } : o)))
+      void extendOrderExpiry(id, next)
+    },
+    [orders],
+  )
+
   const changeStock = useCallback((id: string, qty: number) => {
     setStock(prev => ({ ...prev, [id]: { qty, isOut: qty === 0 } }))
     void saveStock(id, qty, qty === 0)
@@ -144,10 +158,19 @@ export default function App() {
     [stock],
   )
 
-  const editPending = useCallback((id: number) => {
-    // Wireframe behaviour: staff edits happen in the new-order flow; pre-filling lands in phase 2.
-    window.alert(`Editing order #${id} — the edit flow lands in phase 2 (box builder pre-filled from the order).`)
-  }, [])
+  const updateOrder = useCallback(
+    (id: number, patch: { name: string; email?: string; note?: string; boxes: Box[]; total: number }) => {
+      setOrders(prev =>
+        prev.map(o =>
+          o.id === id
+            ? { ...o, name: patch.name, email: patch.email, note: patch.note, boxes: patch.boxes, total: patch.total }
+            : o,
+        ),
+      )
+      void updateOrderMeta(id, { name: patch.name, email: patch.email, note: patch.note, total: patch.total })
+    },
+    [],
+  )
 
   const noNav = pinned
   const needsLogin = backendEnabled && authReady && STAFF_APPS.includes(app) && !session
@@ -191,7 +214,8 @@ export default function App() {
           noNav={noNav}
           onSetStatus={setStatus}
           onAddOrder={addOrder}
-          onEditPending={editPending}
+          onUpdateOrder={updateOrder}
+          onExtendTime={extendOrder}
         />
       )}
       {!needsLogin && app === 'kitchen' && <KitchenScreen orders={orders} onSetStatus={setStatus} />}

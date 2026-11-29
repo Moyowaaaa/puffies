@@ -8,6 +8,8 @@ export interface Flavour {
   hex: string
   type: FlavourType
   active: boolean
+  /** Optional photo uploaded from Admin → Menu; a data URL so it needs no storage bucket. */
+  photo?: string
 }
 
 export type StockMap = Record<string, { qty: number; isOut: boolean }>

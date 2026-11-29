@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import BoxBuilder, { BoxTags } from '../components/BoxBuilder'
+import PuffiesMark from '../components/PuffiesMark'
 import { BOX_SIZES, CUSTOMERS, FLAVOURS } from '../data/mock'
 import { calcBoxPrice, maxFlavoursFor } from '../lib/pricing'
 import type { Box, BoxSize, StockMap } from '../types'
@@ -21,8 +22,10 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
   const [sel, setSel] = useState(0)
   const [boxes, setBoxes] = useState<Box[]>([])
   const [editing, setEditing] = useState<number | null>(null)
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [placed, setPlaced] = useState<number | null>(null)
+  const idleTimer = useRef<number | null>(null)
 
   const stepIndex = stage === 'size' ? 0 : stage === 'flavours' ? 1 : stage === 'review' ? 2 : 3
 
@@ -34,6 +37,32 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
   const freeBoxOwed = Boolean(customer?.freeBoxOwed)
   const orderTotal = boxes.reduce((sum, b) => sum + (b.free ? 0 : b.price), 0)
 
+  // Wireframe behaviour: 60s of inactivity on any step resets to the attract screen.
+  useEffect(() => {
+    if (stage === 'attract') return
+    const arm = () => {
+      if (idleTimer.current) window.clearTimeout(idleTimer.current)
+      idleTimer.current = window.setTimeout(() => {
+        setStage('attract')
+        setSize('small')
+        setSlots([])
+        setSel(0)
+        setBoxes([])
+        setEditing(null)
+        setName('')
+        setEmail('')
+        setPlaced(null)
+      }, 60_000)
+    }
+    arm()
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'pointermove', 'keydown']
+    events.forEach(e => window.addEventListener(e, arm, { passive: true }))
+    return () => {
+      if (idleTimer.current) window.clearTimeout(idleTimer.current)
+      events.forEach(e => window.removeEventListener(e, arm))
+    }
+  }, [stage])
+
   const resetAll = () => {
     setStage('attract')
     setSize('small')
@@ -41,6 +70,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
     setSel(0)
     setBoxes([])
     setEditing(null)
+    setName('')
     setEmail('')
     setPlaced(null)
   }
@@ -94,7 +124,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
   const placeOrder = () => {
     onPlaceOrder({
       id: nextOrderId,
-      name: customer?.name.split(' ')[0] ?? 'Kiosk order',
+      name: name.trim() || 'Kiosk order',
       email: email.trim() || undefined,
       boxes,
       total: orderTotal,
@@ -107,7 +137,9 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
     return (
       <div className="page">
         <div className="kiosk-attract" onClick={() => setStage('size')}>
-          <div className="kiosk-logo">puffies</div>
+          <div className="kiosk-logo" style={{ marginBottom: 16 }}>
+            <PuffiesMark />
+          </div>
           <div className="kiosk-tagline">doughnut&apos;s tastier cousin</div>
           <button className="kiosk-cta" onClick={() => setStage('size')}>
             Tap to order →
@@ -129,12 +161,27 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
     return (
       <div className="page">
         <div className="wrap" style={{ padding: '48px 16px', textAlign: 'center' }}>
-          <div style={{ fontSize: 56, marginBottom: 8 }}>🍡</div>
+          <div style={{ fontSize: 72, marginBottom: 12 }}>🎉</div>
           <div className="h1" style={{ fontSize: 26 }}>
-            Order #{placed}
+            Thank you for your order!
           </div>
-          <div style={{ color: 'var(--fg2)', fontSize: 14, marginBottom: 24 }}>
-            Please pay at the counter · Then collect your puffies
+          <div className="label" style={{ marginBottom: 8 }}>
+            Your collection number
+          </div>
+          <div
+            style={{
+              fontFamily: 'Poppins',
+              fontSize: 88,
+              fontWeight: 700,
+              color: 'var(--blue)',
+              lineHeight: 1,
+              marginBottom: 16,
+            }}
+          >
+            {placed}
+          </div>
+          <div style={{ color: 'var(--fg2)', fontSize: 14, marginBottom: 28 }}>
+            Please pay at the counter · Then collect your puffies 🍡
           </div>
           <div className="summary-card" style={{ textAlign: 'left', marginBottom: 24 }}>
             {boxes.map((b, i) => (
@@ -278,21 +325,50 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
           <button className="add-another" onClick={goAddAnother}>
             + Add another box
           </button>
+        </div>
+      )}
 
-          <div style={{ marginTop: 20 }}>
-            <label className="field-label" htmlFor="kiosk-email">
-              Email for loyalty (optional)
-            </label>
+      {stage === 'checkout' && (
+        <div className="wrap" style={{ maxWidth: 520, padding: '32px 16px 20px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <div>
+            <div className="label" style={{ marginBottom: 10, fontSize: 14 }}>
+              Your name
+            </div>
+            <input
+              id="kiosk-name"
+              className="field"
+              placeholder="First name…"
+              style={{ height: 64, fontSize: 18, padding: '0 20px', borderRadius: 14 }}
+              value={name}
+              onChange={e => setName(e.target.value)}
+            />
+          </div>
+          <div>
+            <div className="label" style={{ marginBottom: 6, fontSize: 14 }}>
+              Email <span style={{ fontWeight: 400, color: 'var(--fg2)' }}>(optional · loyalty)</span>
+            </div>
             <input
               id="kiosk-email"
               className="field"
               type="email"
-              placeholder="you@email.com"
+              placeholder="your@email.com"
+              style={{ height: 64, fontSize: 18, padding: '0 20px', borderRadius: 14 }}
               value={email}
               onChange={e => setEmail(e.target.value)}
             />
-            {customer && (
-              <div className="loyalty-bar" style={{ margin: '12px 0 0' }}>
+            <div style={{ fontSize: 12, color: 'var(--fg2)', marginTop: 8 }}>
+              5 orders = free small box 🎁 &nbsp;Stamps carry across all pop-ups
+            </div>
+          </div>
+          {customer && (
+            <div className="loyalty-bar" style={{ margin: 0, background: 'white', border: '1px solid var(--cream3)' }}>
+              <div style={{ width: '100%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <div style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 14 }}>{customer.name}</div>
+                  <div className="small" style={{ fontSize: 12 }}>
+                    {customer.orders} stamps · {customer.freeBoxOwed ? 'free box ready!' : `${Math.max(0, 5 - customer.orders)} more for a free box!`}
+                  </div>
+                </div>
                 <div className="stamps">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <div key={i} className={`stamp${customer.orders > i ? ' filled' : ''}`}>
@@ -300,34 +376,31 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
                     </div>
                   ))}
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontFamily: 'Poppins', fontWeight: 700, fontSize: 14 }}>{customer.name}</div>
-                  <div className="small">
-                    {customer.freeBoxOwed ? 'Free box owed 🎁' : `${customer.orders} of 5 stamps`}
-                  </div>
-                </div>
               </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {stage === 'checkout' && (
-        <div className="wrap pad" style={{ textAlign: 'center', paddingTop: 48 }}>
-          <div style={{ fontSize: 56, marginBottom: 12 }}>💳</div>
-          <div className="h1" style={{ fontSize: 24 }}>
-            Pay at the counter
-          </div>
-          <div style={{ color: 'var(--fg2)', fontSize: 14, marginBottom: 24 }}>
-            Your order goes straight to the till — staff will take payment and send it to the kitchen.
-          </div>
+            </div>
+          )}
+          {freeBoxOwed && (
+            <div className="free-box-banner" style={{ background: 'var(--blue)', borderRadius: 14, padding: '16px 18px' }}>
+              <div style={{ fontFamily: 'Poppins', fontSize: 16, fontWeight: 700, color: 'var(--cream)', marginBottom: 6 }}>
+                🎉 Free small box on us!
+              </div>
+              <div style={{ fontSize: 13, color: 'rgba(245,240,224,.85)', lineHeight: 1.5 }}>
+                This is your 5th order — you&apos;ve earned a free small sweet box.
+                <br />
+                <strong style={{ color: 'var(--cream)' }}>Just mention it at the counter when you pay.</strong>
+              </div>
+            </div>
+          )}
           <div className="summary-card" style={{ textAlign: 'left' }}>
             <div className="summary-head">
-              <div className="summary-title">{boxes.length} box{boxes.length === 1 ? '' : 'es'}</div>
+              <div className="summary-title">Your order</div>
               <div className="summary-price">£{orderTotal}</div>
             </div>
             {boxes.map((b, i) => (
-              <div key={i}>
+              <div key={i} style={{ marginBottom: i < boxes.length - 1 ? 10 : 0 }}>
+                <div className="small" style={{ marginBottom: 4 }}>
+                  {b.size === 'small' ? 'Small Box' : 'Large Box'}
+                </div>
                 <BoxTags slots={b.slots} flavours={FLAVOURS} />
               </div>
             ))}
@@ -382,7 +455,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
                   ← Back
                 </button>
                 <button className="bb-cta" disabled={!boxes.length} onClick={() => setStage('checkout')}>
-                  Place order →
+                  Next →
                 </button>
               </div>
             </>
@@ -391,14 +464,14 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
             <>
               <div>
                 <div className="bb-price">£{orderTotal}</div>
-                <div className="bb-sub">{boxes.length} box{boxes.length === 1 ? '' : 'es'}</div>
+                <div className="bb-sub">Almost done!</div>
               </div>
               <div className="bar-actions">
                 <button className="bb-back" onClick={() => setStage('review')}>
                   ← Back
                 </button>
-                <button className="bb-cta" onClick={placeOrder}>
-                  Place order ✓
+                <button className="bb-cta" disabled={!name.trim()} onClick={placeOrder}>
+                  Place order →
                 </button>
               </div>
             </>
