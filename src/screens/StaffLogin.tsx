@@ -81,15 +81,16 @@ export default function StaffLogin({ variant = 'staff' }: { variant?: 'staff' | 
       <form
         onSubmit={submit}
         style={{
-          background: 'var(--cream)',
+          background: 'white',
           borderRadius: 20,
           padding: 28,
           width: '100%',
           maxWidth: 380,
+          color: '#1a1a2e',
         }}
       >
-        <div style={{ fontFamily: 'Poppins', fontSize: 32, fontWeight: 800, letterSpacing: '-0.03em' }}>
-          puffies
+        <div style={{ marginBottom: 8 }}>
+          <img src="/icon-blue.png" alt="Puffies" width={132} height={92} style={{ display: 'block', height: 'auto' }} />
         </div>
         <div style={{ color: 'var(--fg2)', fontSize: 13, marginBottom: 24 }}>Staff sign in</div>
 

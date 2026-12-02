@@ -415,34 +415,36 @@ export default function PreOrderScreen({ stock, flavours, boxSizes, nextOrderId,
                     💳 You will be redirected to pay securely via Stripe. Bring your order ID to the pop-up to collect.
                   </div>
                   <div className="po-review">
-                    <div className="po-kicker">Your order</div>
-                    {boxes.map((box, i) => {
-                      const counts = new Map<string, number>()
-                      for (const id of box.slots) {
-                        if (!id) continue
-                        counts.set(id, (counts.get(id) ?? 0) + 1)
-                      }
-                      return (
-                        <div key={i} style={{ marginBottom: 8 }}>
-                          {[...counts].map(([id, qty]) => {
-                            const flavour = flavours.find(item => item.id === id)
-                            return (
-                              <div key={id}>
-                                {qty}× {flavour?.emoji} {flavour?.name}
-                              </div>
-                            )
-                          })}
-                          <div style={{ marginTop: 6, fontSize: 12, color: '#9a9488' }}>
-                            Box of {box.size === 'small' ? 4 : 8}
+                    <div className="po-kicker po-kicker-order">Your order</div>
+                    <div className="po-review-box">
+                      {boxes.map((box, i) => {
+                        const counts = new Map<string, number>()
+                        for (const id of box.slots) {
+                          if (!id) continue
+                          counts.set(id, (counts.get(id) ?? 0) + 1)
+                        }
+                        return (
+                          <div key={i} className="po-review-group">
+                            {[...counts].map(([id, qty]) => {
+                              const flavour = flavours.find(item => item.id === id)
+                              return (
+                                <div key={id} className="po-review-line">
+                                  {qty}× {flavour?.emoji} {flavour?.name}
+                                </div>
+                              )
+                            })}
+                            <div className="po-review-size">Box of {box.size === 'small' ? 4 : 8}</div>
                           </div>
-                        </div>
-                      )
-                    })}
-                    <div style={{ borderTop: '1px solid #ede8df', margin: '12px 0' }} />
+                        )
+                      })}
+                    </div>
+                    <div className="po-review-rule" />
                     <div className="po-kicker">Collection details</div>
-                    <div>{dateLabel}</div>
-                    <div style={{ color: '#1A4FA0', fontWeight: 700 }}>
-                      {slot} – {slotEnd}
+                    <div className="po-review-slot">
+                      <div>{dateLabel}</div>
+                      <div className="po-review-time">
+                        {slot} – {slotEnd}
+                      </div>
                     </div>
                   </div>
                   <div style={{ marginBottom: 14 }}>

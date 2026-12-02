@@ -113,7 +113,7 @@ textarea {
 }
 
 .page {
-  min-height: calc(100dvh - 49px);
+  min-height: 100dvh;
   background: var(--cream);
 }
 
@@ -365,6 +365,11 @@ textarea {
   grid-template-columns: repeat(6, 1fr);
 }
 .f-card {
+  width: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 168px;
   border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
@@ -395,15 +400,25 @@ textarea {
 }
 .f-card-swatch {
   width: 100%;
-  aspect-ratio: 1;
-  max-height: 80px;
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 30px;
+  font-size: 32px;
   position: relative;
+  overflow: hidden;
+}
+.f-card-swatch img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .f-card-body {
+  flex: 1;
   padding: 6px 8px 9px;
 }
 .f-card-name {
@@ -578,8 +593,12 @@ textarea {
 }
 
 /* ── KIOSK ATTRACT ── */
+.kiosk-flow {
+  background: #f5f0e1;
+  min-height: 100dvh;
+}
 .kiosk-attract {
-  min-height: calc(100dvh - 49px);
+  min-height: 100dvh;
   background: var(--blue);
   display: flex;
   flex-direction: column;
@@ -783,7 +802,7 @@ textarea {
 .till {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 49px);
+  height: 100dvh;
   overflow: hidden;
   background: #f0ede6;
 }
@@ -868,7 +887,8 @@ textarea {
   display: flex;
   overflow: hidden;
 }
-.queue-col {
+.queue-col,
+.queue-col.pay {
   flex: 1;
   border-right: 2px solid #e5e0d5;
   display: flex;
@@ -1141,6 +1161,16 @@ textarea {
   flex: 1;
   overflow-y: auto;
   padding-bottom: 110px;
+  background: var(--cream);
+}
+.till-done-card {
+  background: white;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 0 auto 16px;
+  text-align: left;
+  border: 1px solid var(--cream3);
+  max-width: 380px;
 }
 .neworder .content {
   max-width: 850px;
@@ -1222,7 +1252,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--cream);
+  background: #f5f0e0;
   border-right: 1.5px solid #ede8df;
 }
 .kitchen-col:last-child {
@@ -1260,6 +1290,10 @@ textarea {
 }
 .kitchen-col .order-card {
   margin-bottom: 0;
+  background: white;
+  border: 1.5px solid #d8d2bc;
+  border-radius: 16px;
+  padding: 16px;
 }
 .kitchen-col .oc-num {
   font-size: 16px;
@@ -1660,9 +1694,34 @@ textarea {
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 16px;
+}
+.po-review-box,
+.po-review-slot {
   font-size: 13px;
   color: #1a1a2e;
   line-height: 1.7;
+}
+.po-review-line {
+  font-size: 13px;
+  color: #1a1a2e;
+  line-height: 1.7;
+}
+.po-review-group + .po-review-group {
+  margin-top: 10px;
+}
+.po-review-size {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #9a9488;
+  line-height: 1.4;
+}
+.po-review-rule {
+  border-top: 1px solid #ede8df;
+  margin: 12px 0;
+}
+.po-review-time {
+  color: #1a4fa0;
+  font-weight: 700;
 }
 .po-kicker,
 .po-field-label {
@@ -1675,6 +1734,9 @@ textarea {
 .po-kicker {
   color: #9a9488;
   margin-bottom: 8px;
+}
+.po-kicker-order {
+  margin-bottom: 10px;
 }
 .po-field-label {
   color: #6b6456;
@@ -3966,4 +4028,47 @@ textarea {
 .html-signin:disabled {
   opacity: 0.7;
   cursor: default;
+}
+.dev-jump {
+  position: fixed;
+  right: 14px;
+  bottom: 100px;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.dev-jump-btn {
+  background: #1a1a2e;
+  color: white;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: Poppins, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+}
+.dev-jump-menu {
+  background: white;
+  border: 1px solid #ede8df;
+  border-radius: 14px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  min-width: 148px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+}
+.dev-jump-link {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-family: Poppins, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1a1a2e;
+  text-decoration: none;
+}
+.dev-jump-link:hover {
+  background: #eef3fa;
+  color: #1a4fa0;
 }

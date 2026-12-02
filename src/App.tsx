@@ -36,7 +36,27 @@ const LABELS: Record<AppId, string> = {
 }
 
 const STAFF_APPS: AppId[] = ['till', 'kitchen', 'admin']
-const NAV_APPS: AppId[] = ['kiosk', 'till', 'kitchen', 'preorder']
+const NAV_APPS: AppId[] = ['kiosk', 'till', 'kitchen', 'preorder', 'admin']
+
+function DevJump() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="dev-jump">
+      {open && (
+        <div className="dev-jump-menu">
+          {NAV_APPS.map(id => (
+            <a key={id} href={`/${id}`} className="dev-jump-link">
+              {LABELS[id]}
+            </a>
+          ))}
+        </div>
+      )}
+      <button type="button" className="dev-jump-btn" onClick={() => setOpen(current => !current)}>
+        Navigator
+      </button>
+    </div>
+  )
+}
 
 function readApp(): AppId | null {
   if (typeof window === 'undefined') return null
@@ -50,7 +70,6 @@ function readApp(): AppId | null {
 export default function App() {
   const pinnedApp = useMemo(() => readApp(), [])
   const app = useMemo<AppId>(() => pinnedApp ?? 'till', [pinnedApp])
-  const pinned = app === 'admin'
   const backendEnabled = useMemo(() => isBackendEnabled(), [])
   const [orders, setOrders] = useState<Order[]>(() => (isBackendEnabled() ? [] : INITIAL_ORDERS))
   const [stock, setStock] = useState<StockMap>(() => (isBackendEnabled() ? {} : INITIAL_STOCK))
@@ -202,26 +221,16 @@ export default function App() {
     [],
   )
 
-  const noNav = pinned
+  const noNav = true
   const needsLogin = backendEnabled && authReady && STAFF_APPS.includes(app) && !session
 
   return (
     <>
-      {!pinned && (
-        <nav className="nav">
-          <div className="nav-inner">
-            {NAV_APPS.map(a => (
-              <a key={a} href={`/${a}`} className={`tab${app === a ? ' active' : ''}`}>
-                {LABELS[a]}
-              </a>
-            ))}
-          </div>
-        </nav>
-      )}
+      <DevJump />
 
       {needsLogin && <StaffLogin variant={app === 'admin' ? 'admin' : 'staff'} />}
       {!needsLogin && app === 'kiosk' && (
-        <KioskScreen stock={stock} flavours={flavours} boxSizes={boxSizes} nextOrderId={nextOrderId} onPlaceOrder={placeKioskOrder} />
+        <KioskScreen stock={stock} flavours={flavours} boxSizes={boxSizes} orders={orders} nextOrderId={nextOrderId} onPlaceOrder={placeKioskOrder} />
       )}
       {!needsLogin && app === 'till' && (
         <TillScreen

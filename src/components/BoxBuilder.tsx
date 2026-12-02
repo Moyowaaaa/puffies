@@ -74,8 +74,8 @@ export default function BoxBuilder({
         onClick={() => onPick(f.id)}
         aria-label={`${f.name}${inBox ? `, ${count} in box` : ''}`}
       >
-        <div className="f-card-swatch" style={{ background: `${f.hex}20` }}>
-          <span>{f.emoji}</span>
+        <div className="f-card-swatch" style={f.photo ? undefined : { background: `${f.hex}20` }}>
+          {f.photo ? <img src={f.photo} alt="" /> : <span>{f.emoji}</span>}
           {inBox && (
             <div className="f-card-qty" style={{ color: f.hex }}>
               ×{count}
