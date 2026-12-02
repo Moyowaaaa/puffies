@@ -1,21 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import BoxBuilder, { BoxTags } from '../components/BoxBuilder'
+import BoxBuilder, { BoxTags, OrderBoxCard } from '../components/BoxBuilder'
 import PuffiesMark from '../components/PuffiesMark'
-import { BOX_SIZES, CUSTOMERS, FLAVOURS } from '../data/mock'
-import { calcBoxPrice, maxFlavoursFor } from '../lib/pricing'
-import type { Box, BoxSize, StockMap } from '../types'
+import { CUSTOMERS } from '../data/mock'
+import { calcBoxPrice } from '../lib/pricing'
+import type { Box, BoxSize, BoxSizeOption, Flavour, StockMap } from '../types'
 
 const STEPS = ['1. Select size', '2. Choose flavours', '3. Review your order', '4. Checkout']
 
 interface Props {
   stock: StockMap
+  flavours: Flavour[]
+  boxSizes: BoxSizeOption[]
   nextOrderId: number
   onPlaceOrder: (order: { id: number; name: string; email?: string; boxes: Box[]; total: number; note?: string }) => void
 }
 
 type Stage = 'attract' | 'size' | 'flavours' | 'review' | 'checkout' | 'done'
 
-export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props) {
+export default function KioskScreen({ stock, flavours, boxSizes, nextOrderId, onPlaceOrder }: Props) {
+  const activeBoxes = boxSizes.filter(box => box.active)
   const [stage, setStage] = useState<Stage>('attract')
   const [size, setSize] = useState<BoxSize>('small')
   const [slots, setSlots] = useState<Array<string | null>>([])
@@ -29,7 +32,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
 
   const stepIndex = stage === 'size' ? 0 : stage === 'flavours' ? 1 : stage === 'review' ? 2 : 3
 
-  const boxPrice = useMemo(() => calcBoxPrice(size, slots, FLAVOURS), [size, slots])
+  const boxPrice = useMemo(() => calcBoxPrice(size, slots, flavours), [size, slots])
   const filledCount = slots.filter(Boolean).length
   const slotCount = size === 'small' ? 4 : 8
 
@@ -145,7 +148,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
             Tap to order →
           </button>
           <div className="flavour-preview">
-            {FLAVOURS.map(f => (
+            {flavours.map(f => (
               <div className="fp-dot" key={f.id} style={{ background: f.hex }}>
                 {f.emoji}
               </div>
@@ -189,7 +192,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
                 <div className="summary-title">
                   {b.size === 'small' ? 'Small Box' : 'Large Box'} · £{b.price}
                 </div>
-                <BoxTags slots={b.slots} flavours={FLAVOURS} />
+                <BoxTags slots={b.slots} flavours={flavours} />
               </div>
             ))}
             <div
@@ -246,7 +249,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
             <div style={{ fontSize: 13, color: 'var(--fg2)' }}>How many puffies do you want?</div>
           </div>
           <div className="wrap box-sizes">
-            {BOX_SIZES.map(b => (
+            {activeBoxes.map(b => (
               <button
                 key={b.id}
                 className={`box-opt${size === b.id && slots.length ? ' selected' : ''}`}
@@ -268,7 +271,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
             size={size}
             slots={slots}
             selected={sel}
-            flavours={FLAVOURS}
+            flavours={flavours}
             stock={stock}
             mode="kiosk"
             onSelectSlot={setSel}
@@ -285,30 +288,13 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
         <div className="wrap pad">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {boxes.map((b, i) => (
-              <div className="summary-card" key={i}>
-                <div className="summary-head">
-                  <div>
-                    <div className="summary-title">
-                      {b.size === 'small' ? 'Small Box' : 'Large Box'}
-                      {b.free && <span className="free-badge" style={{ marginLeft: 8 }}>Free</span>}
-                    </div>
-                    <div className="small">Up to {maxFlavoursFor(b.size)} flavours</div>
-                  </div>
-                  <div className="summary-price">£{b.free ? 0 : b.price}</div>
-                </div>
-                <BoxTags slots={b.slots} flavours={FLAVOURS} />
-                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                  <button className="btn-ghost" onClick={() => editBox(i)}>
-                    Edit box
-                  </button>
-                  <button
-                    className="btn-ghost"
-                    onClick={() => setBoxes(prev => prev.filter((_, j) => j !== i))}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
+              <OrderBoxCard
+                key={i}
+                box={b}
+                flavours={flavours}
+                onEdit={b.free ? undefined : () => editBox(i)}
+                onRemove={() => setBoxes(prev => prev.filter((_, j) => j !== i))}
+              />
             ))}
             {freeBoxOwed && (
               <div className="loyalty-bar" style={{ margin: 0 }}>
@@ -401,7 +387,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
                 <div className="small" style={{ marginBottom: 4 }}>
                   {b.size === 'small' ? 'Small Box' : 'Large Box'}
                 </div>
-                <BoxTags slots={b.slots} flavours={FLAVOURS} />
+                <BoxTags slots={b.slots} flavours={flavours} />
               </div>
             ))}
           </div>
@@ -413,7 +399,7 @@ export default function KioskScreen({ stock, nextOrderId, onPlaceOrder }: Props)
           {stage === 'size' && (
             <>
               <div>
-                <div className="bb-price">£{slots.length ? calcBoxPrice(size, slots, FLAVOURS) : 0}</div>
+                <div className="bb-price">£{slots.length ? calcBoxPrice(size, slots, flavours) : 0}</div>
                 <div className="bb-sub">{slots.length ? 'from — varies by mix' : 'Select a box to continue'}</div>
               </div>
               <div className="bar-actions">

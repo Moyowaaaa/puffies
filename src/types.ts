@@ -24,6 +24,7 @@ export interface BoxSizeOption {
   priceFrom: number
   emoji: string
   desc: string
+  active: boolean
 }
 
 export interface Box {
@@ -47,6 +48,7 @@ export interface Order {
   note?: string
   slot?: string
   pickupDate?: string
+  createdAt?: string
   placedAt: string
   loyalty?: boolean
   freeBox?: boolean

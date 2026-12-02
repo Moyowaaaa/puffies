@@ -26,8 +26,8 @@ export const INITIAL_STOCK: StockMap = {
 }
 
 export const BOX_SIZES: BoxSizeOption[] = [
-  { id: 'small', name: 'Small Box', slots: 4, maxFlavours: 2, priceFrom: 5, emoji: '🍡', desc: '4 puffies · 2 flavours' },
-  { id: 'large', name: 'Large Box', slots: 8, maxFlavours: 4, priceFrom: 9, emoji: '📦', desc: '8 puffies · 4 flavours' },
+  { id: 'small', name: 'Small Box', slots: 4, maxFlavours: 2, priceFrom: 5, emoji: '🍡', desc: '4 puffies · 2 flavours', active: true },
+  { id: 'large', name: 'Large Box', slots: 8, maxFlavours: 4, priceFrom: 9, emoji: '📦', desc: '8 puffies · 4 flavours', active: true },
 ]
 
 // ═══ ORDERS — from the wireframe history ═══
@@ -160,10 +160,22 @@ export const REV_DATA = {
 } as const
 
 export const HOURS_DATA = {
-  today: [{ l: '11am', v: 3 }, { l: '12pm', v: 8 }, { l: '1pm', v: 22 }, { l: '2pm', v: 30 }, { l: '3pm', v: 21 }, { l: '4pm', v: 13 }, { l: '5pm', v: 7 }],
-  '7d': [{ l: '11am', v: 18 }, { l: '12pm', v: 47 }, { l: '1pm', v: 134 }, { l: '2pm', v: 189 }, { l: '3pm', v: 142 }, { l: '4pm', v: 88 }, { l: '5pm', v: 41 }],
-  '30d': [{ l: '11am', v: 72 }, { l: '12pm', v: 198 }, { l: '1pm', v: 541 }, { l: '2pm', v: 762 }, { l: '3pm', v: 580 }, { l: '4pm', v: 344 }, { l: '5pm', v: 163 }],
-  all: [{ l: '11am', v: 210 }, { l: '12pm', v: 580 }, { l: '1pm', v: 1540 }, { l: '2pm', v: 2180 }, { l: '3pm', v: 1690 }, { l: '4pm', v: 1020 }, { l: '5pm', v: 490 }],
+  today: [
+    { l: '10', v: 2 }, { l: '11', v: 3 }, { l: '12', v: 8 }, { l: '1', v: 22 }, { l: '2', v: 30 },
+    { l: '3', v: 21 }, { l: '4', v: 13 }, { l: '5', v: 7 }, { l: '6', v: 4 },
+  ],
+  '7d': [
+    { l: '10', v: 12 }, { l: '11', v: 18 }, { l: '12', v: 47 }, { l: '1', v: 134 }, { l: '2', v: 189 },
+    { l: '3', v: 142 }, { l: '4', v: 88 }, { l: '5', v: 41 }, { l: '6', v: 28 },
+  ],
+  '30d': [
+    { l: '10', v: 48 }, { l: '11', v: 72 }, { l: '12', v: 198 }, { l: '1', v: 541 }, { l: '2', v: 762 },
+    { l: '3', v: 580 }, { l: '4', v: 344 }, { l: '5', v: 163 }, { l: '6', v: 110 },
+  ],
+  all: [
+    { l: '10', v: 140 }, { l: '11', v: 210 }, { l: '12', v: 580 }, { l: '1', v: 1540 }, { l: '2', v: 2180 },
+    { l: '3', v: 1690 }, { l: '4', v: 1020 }, { l: '5', v: 490 }, { l: '6', v: 320 },
+  ],
 } as const
 
 export const UNITS_DATA = {

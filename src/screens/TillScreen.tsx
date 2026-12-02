@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
-import BoxBuilder, { BoxTags } from '../components/BoxBuilder'
-import { BOX_SIZES, CUSTOMERS, FLAVOURS } from '../data/mock'
-import { boxTypeLabel, calcBoxPrice } from '../lib/pricing'
-import type { Box, BoxSize, Order, OrderStatus, StockMap } from '../types'
+import BoxBuilder, { OrderBoxCard } from '../components/BoxBuilder'
+import { PuffiesFace } from '../components/PuffiesMark'
+import { CUSTOMERS } from '../data/mock'
+import { boxTypeLabel, calcBoxPrice, summariseBox } from '../lib/pricing'
+import type { Box, BoxSize, BoxSizeOption, Flavour, Order, OrderStatus, StockMap } from '../types'
 
 interface Props {
   orders: Order[]
   stock: StockMap
+  flavours: Flavour[]
+  boxSizes: BoxSizeOption[]
   nextOrderId: number
   noNav: boolean
   onSetStatus: (id: number, status: OrderStatus) => void
@@ -17,78 +20,113 @@ interface Props {
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s % 60)).padStart(2, '0')}`
 
-function QueueCard({ order, onSetStatus, onEdit, onExtend }: {
+function minutesAgo(iso?: string) {
+  if (!iso) return 'Just now'
+  const time = Date.parse(iso)
+  if (Number.isNaN(time)) return 'Just now'
+  const minutes = Math.max(0, Math.floor((Date.now() - time) / 60000))
+  if (minutes < 1) return 'Just now'
+  return minutes === 1 ? '1 min ago' : `${minutes} mins ago`
+}
+
+function FlavourChips({ slots, flavours }: { slots: Array<string | null>; flavours: Flavour[] }) {
+  const byId = new Map(flavours.map(flavour => [flavour.id, flavour]))
+  return (
+    <div className="till-chips">
+      {summariseBox(slots).map(({ id, qty }) => {
+        const flavour = byId.get(id)
+        if (!flavour) return null
+        return (
+          <span className="till-chip" key={id}>
+            <span className="qty">×{qty}</span>
+            {flavour.name}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+function QueueCard({ order, flavours, onSetStatus, onEdit, onExtend }: {
   order: Order
+  flavours: Flavour[]
   onSetStatus: (id: number, status: OrderStatus) => void
   onEdit: (order: Order) => void
   onExtend: (id: number) => void
 }) {
   const low = order.status === 'pending' && (order.secondsLeft ?? 0) < 120
+  const preorder = order.source === 'preorder' && order.status === 'in_queue'
+  const ready = order.status === 'ready'
+  const slot = order.slot?.replace(/\s*slot$/i, '')
   return (
-    <div className={`queue-card${low ? ' urgent' : ''}`}>
+    <div className={`queue-card${low ? ' urgent' : ''}${preorder ? ' preorder' : ''}${ready ? ' ready' : ''}`}>
+      {preorder && (
+        <div className="pre-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+            <span className="pre-badge">⏰ Pre-order</span>
+            {slot && <span className="pre-slot">{slot} slot</span>}
+          </div>
+          <span className="pre-pushed">Paid</span>
+        </div>
+      )}
       <div className="qc-top">
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-            <span className="qc-num">#{order.id}</span>
-            {order.freeBox && <span className="free-badge">🎁 Free box</span>}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              <span className="qc-num">#{order.id}</span>
+              {order.freeBox && <span className="free-badge">🎁 Free box</span>}
+            </span>
             <span className="qc-name">{order.name}</span>
           </div>
-          {order.boxes.map((b, i) => (
-            <div key={i}>
-              {order.boxes.length > 1 && (
-                <div className="label" style={{ fontSize: 10, marginTop: 6 }}>
-                  Box {i + 1} · {boxTypeLabel(b.size, b.slots, FLAVOURS)}
+          {order.boxes.map((box, index) => (
+            <div key={index}>
+              {order.boxes.length > 1 ? (
+                <div className="till-box-label">
+                  Box {index + 1} · {boxTypeLabel(box.size, box.slots, flavours).replace(/ box$/i, '')}
                 </div>
+              ) : (
+                <div className="qc-type">{boxTypeLabel(box.size, box.slots, flavours)}</div>
               )}
-              {order.boxes.length === 1 && <div className="qc-type">{boxTypeLabel(b.size, b.slots, FLAVOURS)}</div>}
-              <BoxTags slots={b.slots} flavours={FLAVOURS} />
+              <FlavourChips slots={box.slots} flavours={flavours} />
             </div>
           ))}
           {order.note && <div className="qc-note">📝 {order.note}</div>}
         </div>
-        <div style={{ flexShrink: 0 }}>
-          {order.status === 'pending' && (
-            <>
-              <div className={`qc-timer${low ? ' low' : ''}`}>{fmt(order.secondsLeft ?? 0)}</div>
-              {low && <div className="qc-timer-note" style={{ color: 'var(--danger)' }}>EXPIRING</div>}
-            </>
-          )}
-          {order.status === 'in_queue' && <div className="qc-timer">{order.placedAt}</div>}
-          {order.status === 'ready' && (
-            <div className="qc-timer" style={{ color: 'var(--ok)' }}>
-              Ready
-            </div>
-          )}
-          {order.boxes.length > 1 && order.status !== 'pending' && (
-            <div className="qc-timer-note">{order.boxes.length} boxes</div>
-          )}
-        </div>
-      </div>
-      <div className="qc-actions">
         {order.status === 'pending' && (
-          <>
-            <button className="btn-primary" onClick={() => onSetStatus(order.id, 'in_queue')}>
-              Confirm payment · £{order.total}
-            </button>
-            <button className="btn-blue" onClick={() => onEdit(order)}>
-              Edit
-            </button>
-            <button className="btn-ghost" onClick={() => onExtend(order.id)}>
-              +10m
-            </button>
-          </>
+          <div style={{ flexShrink: 0, textAlign: 'right' }}>
+            <div className={`qc-timer${low ? ' low' : ''}`}>{fmt(order.secondsLeft ?? 0)}</div>
+            {low && <div className="qc-timer-note" style={{ color: 'var(--danger)' }}>EXPIRING</div>}
+            {!low && order.boxes.length > 1 && <div className="qc-timer-note">{order.boxes.length} boxes</div>}
+          </div>
         )}
-        {order.status === 'in_queue' && (
-          <button className="btn-green" onClick={() => onSetStatus(order.id, 'ready')}>
-            Mark ready
-          </button>
-        )}
-        {order.status === 'ready' && (
-          <button className="btn-blue" style={{ flex: 1 }} onClick={() => onSetStatus(order.id, 'collected')}>
-            Mark collected
-          </button>
+        {order.status === 'in_queue' && order.boxes.length > 1 && (
+          <div className="qc-boxes">{order.boxes.length} boxes</div>
         )}
       </div>
+      {order.status === 'pending' && (
+        <div className="qc-actions">
+          <button className="btn-primary" onClick={() => onSetStatus(order.id, 'in_queue')}>
+            Confirm payment · £{order.total}
+          </button>
+          <button className="btn-blue" onClick={() => onEdit(order)}>
+            Edit
+          </button>
+          <button className="btn-ghost" onClick={() => onExtend(order.id)}>
+            +10m
+          </button>
+        </div>
+      )}
+      {order.status === 'in_queue' && (
+        <div className="qc-foot">
+          <div className="qc-ago">{minutesAgo(order.createdAt)}</div>
+          <div className="qc-pill">In queue</div>
+        </div>
+      )}
+      {ready && (
+        <button type="button" className="btn-mark-collected" onClick={() => onSetStatus(order.id, 'collected')}>
+          Mark collected ✓
+        </button>
+      )}
     </div>
   )
 }
@@ -96,7 +134,19 @@ function QueueCard({ order, onSetStatus, onEdit, onExtend }: {
 type Tab = 'queue' | 'neworder'
 type NewStep = 'size' | 'flavours' | 'summary' | 'customer' | 'done'
 
-export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetStatus, onAddOrder, onUpdateOrder, onExtendTime }: Props) {
+export default function TillScreen({
+  orders,
+  stock,
+  flavours,
+  boxSizes,
+  nextOrderId,
+  noNav,
+  onSetStatus,
+  onAddOrder,
+  onUpdateOrder,
+  onExtendTime,
+}: Props) {
+  const activeBoxes = boxSizes.filter(box => box.active)
   const [tab, setTab] = useState<Tab>('queue')
   const [query, setQuery] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -127,7 +177,7 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
 
   const filled = slots.filter(Boolean).length
   const slotCount = size === 'small' ? 4 : 8
-  const boxPrice = freeBoxBuilding ? 0 : calcBoxPrice(size, slots, FLAVOURS)
+  const boxPrice = freeBoxBuilding ? 0 : calcBoxPrice(size, slots, flavours)
   const orderTotal = boxes.reduce((s, b) => s + b.price, 0)
 
   const loyaltyCustomer = CUSTOMERS.find(c => c.email && c.email.toLowerCase() === email.trim().toLowerCase())
@@ -137,7 +187,6 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
     setSize(s)
     setSlots(Array(s === 'small' ? 4 : 8).fill(null))
     setSel(0)
-    setStep('flavours')
   }
 
   const pick = (id: string) => {
@@ -211,12 +260,15 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
   return (
     <div className={`till${noNav ? ' no-nav' : ''}`}>
       <div className="till-toolbar">
-        <div className="till-brand">puffies</div>
+        <div className="till-brand">
+          <PuffiesFace width={36} height={25} />
+        </div>
+        <div className="spacer" />
         <button className={`till-tab${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
           Live queue
         </button>
         <button
-          className={`till-tab${tab === 'neworder' ? ' active' : ''}`}
+          className={`till-tab${tab === 'neworder' ? ' active' : ' accent'}`}
           onClick={() => {
             setTab('neworder')
             if (step === 'done') resetNewOrder()
@@ -249,60 +301,46 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
             <div className="queue-list">
               {pending.length === 0 && <div className="empty-col">No orders awaiting payment</div>}
               {pending.map(o => (
-                <QueueCard key={o.id} order={o} onSetStatus={onSetStatus} onEdit={startEdit} onExtend={onExtendTime} />
+                <QueueCard key={o.id} order={o} flavours={flavours} onSetStatus={onSetStatus} onEdit={startEdit} onExtend={onExtendTime} />
               ))}
             </div>
           </div>
 
-          <div className="queue-col">
+          <div className="queue-col making">
             <div className="queue-col-head">
-              In queue
-              <span className="count-badge amber">{inQueue.length}</span>
+              In Queue
+              <span className="count-badge blue">{inQueue.length}</span>
             </div>
             <div className="queue-list">
               {inQueue.length === 0 && <div className="empty-col">Kitchen is clear</div>}
               {inQueue.map(o => (
-                <QueueCard key={o.id} order={o} onSetStatus={onSetStatus} onEdit={startEdit} onExtend={onExtendTime} />
+                <QueueCard key={o.id} order={o} flavours={flavours} onSetStatus={onSetStatus} onEdit={startEdit} onExtend={onExtendTime} />
               ))}
             </div>
           </div>
 
-          <div className="queue-col">
+          <div className="queue-col ready">
             <div className="queue-col-head">
               Ready to collect
-              <span className="count-badge green">{ready.length}</span>
+              <span className="count-badge ready">{ready.length}</span>
             </div>
             <div className="queue-list">
-              {ready.length === 0 && <div className="empty-col">Nothing ready yet</div>}
+              {ready.length === 0 && (
+                <div className="till-ready-empty">Orders land here when the kitchen marks them ready</div>
+              )}
               {ready.map(o => (
-                <QueueCard key={o.id} order={o} onSetStatus={onSetStatus} onEdit={startEdit} onExtend={onExtendTime} />
+                <QueueCard key={o.id} order={o} flavours={flavours} onSetStatus={onSetStatus} onEdit={startEdit} onExtend={onExtendTime} />
               ))}
             </div>
           </div>
         </div>
       ) : (
         <div className="neworder">
-          <div className="steps-wrap">
-            <div className="steps">
-              {['1. Box size', '2. Flavours', '3. Order summary', '4. Customer'].map((l, i) => (
-                <div
-                  key={l}
-                  className={`step${i < ['size', 'flavours', 'summary', 'customer', 'done'].indexOf(step) ? ' done' : i === ['size', 'flavours', 'summary', 'customer', 'done'].indexOf(step) ? ' active' : ''}`}
-                >
-                  {l}
-                </div>
-              ))}
-            </div>
-          </div>
-
           <div className="content">
             {step === 'size' && (
-              <div>
-                <div className="h1" style={{ marginBottom: 12 }}>
-                  Box size
-                </div>
-                <div className="box-sizes" style={{ padding: 0 }}>
-                  {BOX_SIZES.map(b => (
+              <div className="till-size">
+                <div className="box-sizes">
+                  {activeBoxes.map(b => (
                     <button
                       key={b.id}
                       className={`box-opt${size === b.id && slots.length ? ' selected' : ''}`}
@@ -323,7 +361,7 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
                 size={size}
                 slots={slots}
                 selected={sel}
-                flavours={FLAVOURS}
+                flavours={flavours}
                 stock={stock}
                 mode="till"
                 onSelectSlot={setSel}
@@ -337,47 +375,21 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
 
             {step === 'summary' && (
               <div>
-                <div className="h1" style={{ marginBottom: 12 }}>
-                  Order summary
-                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {boxes.map((b, i) => (
-                    <div key={i} className="summary-card">
-                      <div className="summary-head" style={{ marginBottom: 6 }}>
-                        <div>
-                          <div className="summary-title">
-                            {b.size === 'small' ? 'Small Box' : 'Large Box'}
-                            {b.free && <span className="free-badge" style={{ marginLeft: 8 }}>Free</span>}
-                          </div>
-                        </div>
-                        <div className="summary-price">£{b.price}</div>
-                      </div>
-                      <BoxTags slots={b.slots} flavours={FLAVOURS} />
-                      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                        <button
-                          type="button"
-                          className="btn-blue"
-                          style={{ padding: '7px 14px', fontSize: 13 }}
-                          onClick={() => {
-                            setSize(b.size)
-                            setSlots([...b.slots])
-                            setSel(0)
-                            setEditingId(null)
-                            setStep('flavours')
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          style={{ padding: '7px 14px', fontSize: 13 }}
-                          onClick={() => setBoxes(prev => prev.filter((_, j) => j !== i))}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
+                    <OrderBoxCard
+                      key={i}
+                      box={b}
+                      flavours={flavours}
+                      onEdit={() => {
+                        setSize(b.size)
+                        setSlots([...b.slots])
+                        setSel(0)
+                        setEditingId(null)
+                        setStep('flavours')
+                      }}
+                      onRemove={() => setBoxes(prev => prev.filter((_, j) => j !== i))}
+                    />
                   ))}
                 </div>
                 <button
@@ -420,7 +432,7 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
                               Remove
                             </button>
                           </div>
-                          <BoxTags slots={b.slots} flavours={FLAVOURS} />
+                          <FlavourChips slots={b.slots} flavours={flavours} />
                         </div>
                       ))}
                     </div>
@@ -607,7 +619,7 @@ export default function TillScreen({ orders, stock, nextOrderId, noNav, onSetSta
                         setSel(0)
                       }}
                     >
-                      Add box →
+                      Add to order →
                     </button>
                   )}
                   {step === 'summary' && (

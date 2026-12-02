@@ -6,19 +6,23 @@ import PreOrderScreen from './screens/PreOrderScreen'
 import AdminScreen from './screens/AdminScreen'
 import StaffLogin from './screens/StaffLogin'
 import type { Session } from '@supabase/supabase-js'
-import { INITIAL_ORDERS, INITIAL_STOCK } from './data/mock'
+import { BOX_SIZES, FLAVOURS, INITIAL_ORDERS, INITIAL_STOCK } from './data/mock'
 import { isBackendEnabled, supabase } from './lib/supabase'
 import {
   extendOrderExpiry,
+  fetchMenu,
   fetchOrders,
-  fetchStock,
+  insertFlavour,
   insertOrder,
+  saveBoxSize,
+  saveCustomerEmail,
+  saveFlavour,
   saveStock,
   setOrderStatus,
   subscribeOrders,
   updateOrderMeta,
 } from './lib/backend'
-import type { Box, Order, OrderStatus, StockMap } from './types'
+import type { Box, BoxSizeOption, Flavour, Order, OrderStatus, StockMap } from './types'
 
 const APPS = ['kiosk', 'till', 'kitchen', 'preorder', 'admin'] as const
 type AppId = (typeof APPS)[number]
@@ -32,7 +36,6 @@ const LABELS: Record<AppId, string> = {
 }
 
 const STAFF_APPS: AppId[] = ['till', 'kitchen', 'admin']
-// Admin is deliberately absent from the nav — reach it directly at /admin.
 const NAV_APPS: AppId[] = ['kiosk', 'till', 'kitchen', 'preorder']
 
 function readApp(): AppId | null {
@@ -49,8 +52,10 @@ export default function App() {
   const app = useMemo<AppId>(() => pinnedApp ?? 'till', [pinnedApp])
   const pinned = app === 'admin'
   const backendEnabled = useMemo(() => isBackendEnabled(), [])
-  const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS)
-  const [stock, setStock] = useState<StockMap>(INITIAL_STOCK)
+  const [orders, setOrders] = useState<Order[]>(() => (isBackendEnabled() ? [] : INITIAL_ORDERS))
+  const [stock, setStock] = useState<StockMap>(() => (isBackendEnabled() ? {} : INITIAL_STOCK))
+  const [flavours, setFlavours] = useState<Flavour[]>(() => (isBackendEnabled() ? [] : FLAVOURS))
+  const [boxSizes, setBoxSizes] = useState<BoxSizeOption[]>(() => (isBackendEnabled() ? [] : BOX_SIZES))
   const [session, setSession] = useState<Session | null>(null)
   const [authReady, setAuthReady] = useState(!backendEnabled)
 
@@ -84,8 +89,11 @@ export default function App() {
   // Replace mock state with Supabase data, kept live by Realtime.
   useEffect(() => {
     if (!backendEnabled) return
-    void fetchStock().then(s => {
-      if (s) setStock(s)
+    void fetchMenu().then(menu => {
+      if (!menu) return
+      setFlavours(menu.flavours)
+      setStock(menu.stock)
+      if (menu.boxes.length) setBoxSizes(menu.boxes)
     })
     if (!session) return
     void fetchOrders().then(setOrders)
@@ -94,7 +102,7 @@ export default function App() {
     })
   }, [backendEnabled, session])
 
-  const nextOrderId = useMemo(() => Math.max(...orders.map(o => o.id)) + 1, [orders])
+  const nextOrderId = useMemo(() => orders.reduce((max, order) => Math.max(max, order.id), 0) + 1, [orders])
 
   const setStatus = useCallback((id: number, status: OrderStatus) => {
     setOrders(prev => prev.map(o => (o.id === id ? { ...o, status } : o)))
@@ -142,6 +150,22 @@ export default function App() {
     [orders],
   )
 
+  const updateFlavour = useCallback((flavour: Flavour) => {
+    setFlavours(prev => prev.map(item => (item.id === flavour.id ? flavour : item)))
+    void saveFlavour(flavour)
+  }, [])
+
+  const addFlavour = useCallback((flavour: Flavour, qty: number) => {
+    setFlavours(prev => [...prev, flavour])
+    setStock(prev => ({ ...prev, [flavour.id]: { qty, isOut: qty === 0 } }))
+    void insertFlavour(flavour, qty)
+  }, [])
+
+  const changeBox = useCallback((id: BoxSizeOption['id'], price: number, active: boolean) => {
+    setBoxSizes(prev => prev.map(box => (box.id === id ? { ...box, priceFrom: price, active } : box)))
+    void saveBoxSize(id, price, active)
+  }, [])
+
   const changeStock = useCallback((id: string, qty: number) => {
     setStock(prev => ({ ...prev, [id]: { qty, isOut: qty === 0 } }))
     void saveStock(id, qty, qty === 0)
@@ -157,6 +181,12 @@ export default function App() {
     },
     [stock],
   )
+
+  const saveEmail = useCallback((orderIds: number[], email: string, name: string, previousEmail?: string) => {
+    const next = email.trim()
+    setOrders(prev => prev.map(o => (orderIds.includes(o.id) ? { ...o, email: next } : o)))
+    void saveCustomerEmail(orderIds, next, name, previousEmail)
+  }, [])
 
   const updateOrder = useCallback(
     (id: number, patch: { name: string; email?: string; note?: string; boxes: Box[]; total: number }) => {
@@ -185,26 +215,13 @@ export default function App() {
                 {LABELS[a]}
               </a>
             ))}
-            <span
-              style={{
-                marginLeft: 'auto',
-                alignSelf: 'center',
-                padding: '0 10px',
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: '.08em',
-                color: backendEnabled ? '#4ED68A' : 'rgba(245,240,224,.5)',
-              }}
-            >
-              {backendEnabled ? '● LIVE' : '● MOCK'}
-            </span>
           </div>
         </nav>
       )}
 
-      {needsLogin && <StaffLogin />}
+      {needsLogin && <StaffLogin variant={app === 'admin' ? 'admin' : 'staff'} />}
       {!needsLogin && app === 'kiosk' && (
-        <KioskScreen stock={stock} nextOrderId={nextOrderId} onPlaceOrder={placeKioskOrder} />
+        <KioskScreen stock={stock} flavours={flavours} boxSizes={boxSizes} nextOrderId={nextOrderId} onPlaceOrder={placeKioskOrder} />
       )}
       {!needsLogin && app === 'till' && (
         <TillScreen
@@ -216,21 +233,37 @@ export default function App() {
           onAddOrder={addOrder}
           onUpdateOrder={updateOrder}
           onExtendTime={extendOrder}
+          flavours={flavours}
+          boxSizes={boxSizes}
         />
       )}
-      {!needsLogin && app === 'kitchen' && <KitchenScreen orders={orders} onSetStatus={setStatus} />}
+      {!needsLogin && app === 'kitchen' && (
+        <KitchenScreen orders={orders} flavours={flavours} onSetStatus={setStatus} />
+      )}
       {!needsLogin && app === 'preorder' && (
-        <PreOrderScreen stock={stock} nextOrderId={nextOrderId} onPlacePreorder={placePreorder} />
+        <PreOrderScreen
+          stock={stock}
+          flavours={flavours}
+          boxSizes={boxSizes}
+          nextOrderId={nextOrderId}
+          onPlacePreorder={placePreorder}
+        />
       )}
       {!needsLogin && app === 'admin' && (
         <AdminScreen
           orders={orders}
           stock={stock}
+          flavours={flavours}
+          boxSizes={boxSizes}
           noNav={noNav}
           useMock={!backendEnabled}
           onSetStatus={setStatus}
           onStockChange={changeStock}
           onToggleOut={toggleOut}
+          onSaveCustomerEmail={saveEmail}
+          onSaveFlavour={updateFlavour}
+          onAddFlavour={addFlavour}
+          onBoxChange={changeBox}
         />
       )}
     </>
